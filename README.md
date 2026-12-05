@@ -1224,6 +1224,25 @@ xcrun --sdk macosx clang++ -std=c++17 -O2 -stdlib=libc++ \
 
 ## Results
 
+All timings are reported in **milliseconds (ms)**; multiply by $10^{-3}$ to convert to seconds. For every variant, the 30 measured run times are summarized as:
+
+| Statistic | Meaning |
+|---|---|
+| Minimum | fastest run |
+| Median | middle run; the main result (robust to outliers) |
+| Mean | average run |
+| Maximum | slowest run |
+| Std deviation | spread of the run times (sample, divides by count − 1) |
+| Coefficient of variation (CV) | std deviation ÷ mean × 100 %; above ~5 % means a noisy measurement |
+
+What limits speed: **vector addition is limited by memory**, **matrix multiplication by arithmetic**. Each problem therefore reports a different rate, computed from the median time (in ms):
+
+| Problem | Rate | Formula | Unit |
+|---|---|---|---|
+| Vector addition | Throughput | $\dfrac{n}{\text{median} \times 1000}$ | million elements/s |
+| Vector addition | Bandwidth | $\dfrac{12n}{\text{median} \times 10^{6}}$ | GB/s (12 bytes per element: read A, read B, write C) |
+| Matrix multiplication | Effective GFLOP/s | $\dfrac{2n^{3}}{\text{median} \times 10^{6}}$ | useful arithmetic rate ($n^3$ multiplies + $n^3$ adds) |
+
 ### Vector Addition
 
 #### A
