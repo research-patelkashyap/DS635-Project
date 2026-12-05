@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vector Addition · All Variants · 1D</title>
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:65px}body{margin:0;background:#f4f6f9;color:#172b40;font:14px/1.45 system-ui,-apple-system,sans-serif}main{max-width:1580px;margin:auto;padding:24px}header{padding:8px 0 16px}h1{margin:5px 0;font-size:34px;letter-spacing:-1px}h2{font-size:24px;margin:0}.muted{color:#64748b;font-size:12px}.eyebrow{font-weight:750;font-size:11px;letter-spacing:1.7px;color:#64748b;text-transform:uppercase}
+nav{position:sticky;top:0;background:#f4f6f9f5;z-index:3;display:flex;gap:7px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #d8e0ea}nav a{padding:7px 12px;border:1px solid #d7e0ea;background:white;color:#193650;border-radius:6px;text-decoration:none;font-weight:650}
+section{background:white;border:1px solid #dce4ed;border-radius:12px;padding:20px;margin:20px 0;box-shadow:0 2px 5px #142b4010}.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:15px}.tag{font-size:12px;color:#42607a;background:#edf3fa;padding:5px 9px;border-radius:5px}.controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px}button,select{font:inherit;color:#183149;background:#fff;border:1px solid #b9c8d7;border-radius:6px;padding:7px 10px;cursor:pointer}button.primary{background:#173d60;color:white;border-color:#173d60}button:hover{filter:brightness(.96)}button:disabled{opacity:.4;cursor:default}label{font-size:12px;color:#445b72;display:inline-flex;align-items:center;gap:5px}
+.scrub{display:flex;gap:12px;align-items:center;margin:13px 0 8px}.scrub input{flex:1;min-width:0;accent-color:#173d60}.count{font:12px ui-monospace,monospace;white-space:nowrap}.statusline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:7px 0}.phase{font-weight:650;color:#173d60}.check{color:#0b7c38;font-weight:700}
+.vec-scroll{overflow:auto;border:1px solid #dbe5ef;border-radius:10px;padding:14px;background:#fbfdff}.vec-wrap{width:max-content;min-width:100%}.vec-row{display:flex;align-items:center;gap:10px;margin:10px 0}.vec-row h3{margin:0;min-width:120px;font-size:16px}.op{font-size:30px;font-weight:700;color:#36506a;min-width:24px;text-align:center}.inspect{font-size:12px;color:#52657a;padding-top:8px}.legend{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0 8px;font-size:12px;color:#35536d}.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px;border:1px solid #ffffff55}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}.worker{background:#fbfdff;border:1px solid #dbe5ef;border-left:5px solid var(--color);border-radius:10px;padding:12px}.worker h3{margin:0 0 6px;font-size:15px;display:flex;justify-content:space-between;gap:8px}.state{font-size:11px;background:#eef4fb;color:#34516d;border-radius:999px;padding:3px 8px;white-space:nowrap}.eq{margin-top:8px;padding:8px;border-radius:8px;background:#f2f7fb;font:12px/1.5 ui-monospace,monospace;min-height:54px}.bar{height:8px;background:#e7edf5;border-radius:999px;margin-top:8px;overflow:hidden}.bar div{height:100%;background:var(--color)}.threadmap{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:14px}.group{border:1px solid #dbe5ef;border-radius:10px;padding:10px;background:#fbfdff}.group small{display:block;color:#51657a;margin-bottom:6px}.threads{display:grid;grid-template-columns:repeat(auto-fill,minmax(10px,1fr));gap:3px}.threads i{display:block;width:100%;aspect-ratio:1/1;border-radius:2px;border:1px solid #d2dbe6}
+footer{padding:8px 0 26px;color:#64748b;font-size:12px}
+@media (max-width:720px){main{padding:14px} .vec-row h3{min-width:86px;font-size:14px}}
+</style></head><body><main>
+<header><div class="eyebrow">Vector addition visualization · one-dimensional vectors</div><h1>All Variants · 1D vectors</h1><p class="muted">A, B and C are shown as one-dimensional vectors. Each variant has separate controls.</p></header>
+<nav id="nav"></nav><div id="players"></div><footer>Offline HTML · one-dimensional vector view</footer>
+</main><script>
+const N=100;
+const A=Array.from({length:N},(_,i)=>i%1024);
+const B=Array.from({length:N},(_,i)=>2*(i%1024));
+const ref=A.map((x,i)=>x+B[i]);
+const colors=['#2f80ed','#27ae60','#f2994a','#9b51e0','#ef476f','#118ab2','#8338ec','#06d6a0'];
+const pale=['#dcebff','#daf5e4','#fce8d1','#efe1ff','#fde0e8','#d8f0fb','#eadcff','#d9fbf1'];
+const variants=[
+{id:'A',name:'Single scalar worker',type:'single',width:1},
+{id:'B',name:'Four fresh scalar workers',type:'range',width:1},
+{id:'C',name:'Single SIMD-target worker',type:'single',width:4},
+{id:'D',name:'Four fresh SIMD-target workers',type:'range',width:4},
+{id:'E',name:'Persistent workers · chunk scheduling',type:'chunk',width:1},
+{id:'E_simd',name:'Persistent workers · chunk scheduling + SIMD',type:'chunk',width:4},
+{id:'F',name:'Metal GPU · threadgroups',type:'gpu',width:8}
+];
+function simulate(v,opt){
+ const gpu=v.type==='gpu',chunked=v.type==='chunk',dynamic=chunked&&opt.dynamic;
+ const span=gpu?opt.group:chunked?opt.chunk:N;
+ const P=gpu?Math.ceil(N/span):v.type==='single'?1:4;
+ const width=opt.width;
+ const tasks=[], owner=Array(N).fill(-1), output=Array(N).fill(null), frames=[]; let next=0;
+ if(gpu||chunked){for(let i=0;i<Math.ceil(N/span);i++)tasks.push({id:i,first:i*span,last:gpu?(i+1)*span:Math.min(N,(i+1)*span)})}
+ else for(let w=0;w<P;w++){let base=Math.floor(N/P),extra=N%P,first=w*base+Math.min(w,extra);tasks.push({id:w,first,last:first+base+(w<extra?1:0)})}
+ const workers=Array.from({length:P},(_,w)=>({id:w,queue:dynamic?[]:tasks.filter(t=>t.id%P===w),task:null,pos:0,done:0,skipped:0,total:0,claimed:[],last:[]}));
+ function claim(w,t){w.task=t;w.pos=t.first;w.claimed.push(t.id);w.total+=Math.max(0,Math.min(t.last,N)-t.first);for(let i=t.first;i<Math.min(t.last,N);i++)owner[i]=w.id}
+ if(!dynamic)for(let w of workers){for(let t of w.queue)for(let i=t.first;i<Math.min(t.last,N);i++)owner[i]=w.id}
+ function snapshot(phase,active=[]){frames.push({phase,active,owner:owner.slice(),output:output.slice(),workers:workers.map(w=>({id:w.id,task:w.task?{...w.task}:null,pos:w.pos,done:w.done,skipped:w.skipped,total:dynamic?w.total:w.queue.reduce((a,t)=>a+Math.max(0,Math.min(t.last,N)-t.first),0)+w.total,claimed:w.claimed.slice(),last:w.last.slice(),queued:w.queue.map(t=>t.id)}))})}
+ snapshot('Ready · C initialized to NaN'); snapshot(gpu?'Dispatch threadgroups':chunked?'Wake persistent worker pool':P===4?'Create workers and assign ranges':'Start main thread');
+ while(true){let active=[], did=false; for(let w of workers){w.last=[]; if(w.task&&w.pos>=w.task.last)w.task=null; if(!w.task){let t=dynamic?tasks[next++]:w.queue.shift(); if(t)claim(w,t)} if(!w.task)continue; did=true; let end=Math.min(w.task.last,w.pos+width); for(let i=w.pos;i<end;i++){ if(i<N){ if(output[i]!==null)throw Error('duplicate write'); output[i]=A[i]+B[i]; w.done++; } else w.skipped++; active.push({i,w:w.id}); w.last.push(i)} w.pos=end} if(!did)break; snapshot(gpu?'Logical thread batch · guarded addition':width>1?'Four-lane illustrative addition / scalar tail':'Scalar addition',active)}
+ snapshot(gpu?'Command completed':chunked?'All workers signal completion':P===4?'Join all fresh workers':'Main thread completed');
+ if(!output.every((x,i)=>x===ref[i]))throw Error('incorrect result '+v.id); return {frames,P,tasks,gpu,span,dynamic};
+}
+const $=id=>document.getElementById(id);
+function make(v){
+ let root=document.createElement('section'); root.id=v.id; let simd=v.width===4, gpu=v.type==='gpu', chunk=v.type==='chunk';
+ root.innerHTML=`<div class="head"><div><div class="eyebrow">${v.id==='F'?'GPU':'CPU'} / ${v.id}</div><h2>${v.id} — ${v.name}</h2></div><span class="tag">${gpu?'1 logical thread per element':simd?'4-lane illustration':'Scalar illustration'}</span></div>
+ <div class="controls"><button data-a="play" class="primary">▶ Play</button><button data-a="prev">← Previous</button><button data-a="next">Next →</button><button data-a="reset">Reset</button><button data-a="finish">Finish</button>
+ <label>Speed <select data-a="speed"><option value="600">Slow</option><option value="180" selected>Normal</option><option value="50">Fast</option></select></label>
+ ${simd?'<label>Execution <select data-a="width"><option value="4">4 lanes (illustrative)</option><option value="1">Source scalar steps</option></select></label>':''}
+ ${chunk?'<label>Chunk <select data-a="chunk"><option value="8">8 (demo)</option><option value="16">16 (demo)</option><option value="25">25 (demo)</option><option value="16384">16,384 (source)</option></select></label><label>Schedule <select data-a="schedule"><option value="static">Static cyclic</option><option value="dynamic">Dynamic</option></select></label>':''}
+ ${gpu?'<label>Threads/group <select data-a="group"><option value="32">32 (demo)</option><option value="64">64 (demo)</option><option value="128">128 (demo)</option><option value="256">256 (requested)</option></select></label><label>Threads/group per frame <select data-a="width"><option value="1">1</option><option value="4">4</option><option value="8" selected>8</option><option value="32">32</option></select></label>':''}
+ </div>
+ <div class="scrub"><input data-a="slider" type="range" min="0" value="0" aria-label="${v.id} progress"><span class="count" data-a="count"></span></div>
+ <div class="statusline"><span class="phase" data-a="phase"></span><span data-a="result" class="muted"></span></div>
+ <div class="vec-scroll"><div class="vec-wrap"><div class="vec-row"><h3>A</h3><canvas data-m="A"></canvas></div><div class="vec-row"><h3>B</h3><canvas data-m="B"></canvas></div><div class="vec-row"><h3>C · current output</h3><canvas data-m="C"></canvas></div></div></div>
+ <div class="inspect" data-a="inspect">Hover over an element to inspect its index and value.</div>
+ <div class="legend" data-a="legend"></div><div class="muted" data-a="config"></div><div class="cards" data-a="cards"></div>${gpu?'<div class="threadmap" data-a="threads"></div>':''}`;
+ $('players').append(root);
+ let q=a=>root.querySelector(`[data-a="${a}"]`),model,t=0,timer=null,selected=-1;
+ function opt(){return {chunk:+(q('chunk')?.value||8), group:+(q('group')?.value||32), dynamic:q('schedule')?.value==='dynamic', width:+(q('width')?.value||v.width)}}
+ function pause(){clearInterval(timer);timer=null;q('play').textContent='▶ Play'}
+ function rebuild(){pause();model=simulate(v,opt());t=0;selected=-1;q('slider').max=model.frames.length-1;render()}
+ function draw(c,m,f){
+  const cell=28,pad=12,h=48,w=pad*2+N*cell, d=window.devicePixelRatio||1;
+  c.width=w*d; c.height=h*d; c.style.width=w+'px'; c.style.height=h+'px';
+  let ctx=c.getContext('2d'); ctx.setTransform(d,0,0,d,0,0); ctx.clearRect(0,0,w,h);
+  const active=new Map(f.active.map(a=>[a.i,a.w]));
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  for(let i=0;i<N;i++){
+    let x=pad+i*cell,y=8, owner=f.owner[i], on=active.has(i)&&(selected<0||active.get(i)===selected), val=m==='A'?A[i]:m==='B'?B[i]:f.output[i];
+    ctx.fillStyle= on ? colors[active.get(i)%colors.length] : (m==='C'&&owner>=0&&val!==null ? pale[owner%pale.length] : '#ffffff');
+    ctx.fillRect(x,y,cell,32); ctx.strokeStyle='#d6dee8'; ctx.lineWidth=.8; ctx.strokeRect(x,y,cell,32);
+    if(m==='C'&&owner>=0){ctx.fillStyle=colors[owner%colors.length]; ctx.fillRect(x,y,3,32)}
+    ctx.fillStyle= on ? '#fff' : '#6d7f92'; ctx.font='9px ui-monospace,monospace'; ctx.fillText(i,x+cell/2,y+8);
+    ctx.fillStyle= on ? '#fff' : (val===null?'#98a5b2':'#172b40'); ctx.font='600 12px ui-monospace,monospace'; ctx.fillText(val===null?'·':val,x+cell/2,y+21);
+  }
+  ctx.strokeStyle='#142b40'; ctx.lineWidth=1.8;
+  ctx.beginPath(); ctx.moveTo(pad+8,8); ctx.lineTo(pad,8); ctx.lineTo(pad,40); ctx.lineTo(pad+8,40); ctx.moveTo(w-pad-8,8); ctx.lineTo(w-pad,8); ctx.lineTo(w-pad,40); ctx.lineTo(w-pad-8,40); ctx.stroke();
+ }
+ function render(){
+  let f=model.frames[t], done=f.output.filter(x=>x!==null).length, finish=t===model.frames.length-1;
+  for(let c of root.querySelectorAll('canvas')) draw(c,c.dataset.m,f);
+  q('slider').value=t; q('count').textContent=`${t} / ${model.frames.length-1}`; q('phase').textContent=f.phase; q('result').textContent=finish?`PASS · ${done}/100 outputs correct`:`${done}/100 outputs written`; q('result').className=finish?'check':'muted'; q('prev').disabled=t===0; q('next').disabled=finish;
+  q('legend').innerHTML=f.workers.map(w=>`<span><i class="sw" style="background:${colors[w.id%colors.length]}"></i>${gpu?'Group':'Worker'} ${w.id}</span>`).join('') + '<span><i class="sw" style="background:#e9edf3"></i>· unwritten</span><span>Solid color = current operation</span>';
+  q('config').textContent=gpu?`${model.P} threadgroups × ${model.span} logical threads · ${model.P*model.span-N} out-of-range threads guarded · requested source group 256 (subject to device limit)` : chunk ? `${model.tasks.length} chunks · ${model.span} elements/chunk · ${model.dynamic?'dynamic claim order (illustrative)':'static cyclic: chunk ID mod 4'} · source chunk 16,384${model.span===16384?' → only one active worker in static mode':''}` : v.type==='range' ? '4 contiguous ranges · 25 elements per worker' : '1 worker · indices 0–99';
+  q('cards').innerHTML=f.workers.map(w=>{ let valid=w.last.filter(i=>i<N), bad=w.last.length-valid.length, task=w.task, range=task?`${gpu?'Group':'Chunk / range'} ${task.id} · [${task.first}, ${task.last})`:w.claimed.length?'All assigned work processed':w.queued.length?`Assigned ${gpu?'groups':'ranges / chunks'}: ${w.queued.join(', ')}`:'No current assignment', state=finish?'Complete':w.last.length?'Active':t===0?'Ready':w.queued.length?'Waiting':w.claimed.length?'Finished work':'Idle / waiting';
+    let eq=valid.length?(valid.length===1?`C[${valid[0]}] = ${A[valid[0]]} + ${B[valid[0]]} = ${ref[valid[0]]}`:`A [${valid.map(i=>A[i]).join(', ')}]<br>+ B [${valid.map(i=>B[i]).join(', ')}]<br>= C [${valid.map(i=>ref[i]).join(', ')}]`):'—'; if(bad)eq+=`<br>${bad} thread${bad===1?'':'s'}: i ≥ 100, skip`;
+    return `<div class="worker" data-worker="${w.id}" style="--color:${colors[w.id%colors.length]};${selected===w.id?'outline:2px solid '+colors[w.id%colors.length]:''}"><h3>${gpu?'Group':'Worker'} ${w.id}<span class="state">${state}</span></h3><div class="muted">${range}</div><div class="muted">${valid.length?'Active indices '+valid[0]+'–'+valid.at(-1):bad?'Guarded indices '+w.last[0]+'–'+w.last.at(-1):'No current arithmetic'} · ${w.done}/${w.total} written${gpu?' · '+w.skipped+' skipped':''}</div><div class="eq">${eq}</div><div class="bar"><div style="width:${w.total?100*w.done/w.total:0}%"></div></div></div>` }).join('');
+  for(let c of q('cards').children) c.onclick=()=>{let w=+c.dataset.worker; selected=selected===w?-1:w; render()};
+  if(gpu){ let active=new Set(f.active.map(a=>a.i)); q('threads').innerHTML=model.tasks.map(g=>`<div class="group"><small>G${g.id} · ${g.first}–${g.last-1}</small><div class="threads">${Array.from({length:model.span},(_,j)=>{let i=g.first+j; return `<i title="Thread ${i}${i>=N?' · guarded':''}" style="background:${active.has(i)?(i>=N?'#dc8790':colors[g.id%colors.length]):i>=N?'#f1dfe1':f.output[i]!==null?pale[g.id%colors.length]:'#fff'}"></i>`}).join('')}</div></div>`).join('') }
+ }
+ function seek(n){t=Math.min(model.frames.length-1,Math.max(0,n)); render(); if(t===model.frames.length-1)pause()}
+ function play(){ if(timer){pause();return} if(t===model.frames.length-1)seek(0); q('play').textContent='❚❚ Pause'; timer=setInterval(()=>seek(t+1), +q('speed').value) }
+ q('play').onclick=play; q('prev').onclick=()=>{pause();seek(t-1)}; q('next').onclick=()=>{pause();seek(t+1)}; q('reset').onclick=()=>{pause();seek(0)}; q('finish').onclick=()=>{pause();seek(model.frames.length-1)}; q('slider').oninput=()=>{pause();seek(+q('slider').value)}; q('speed').onchange=()=>{if(timer){pause();play()}};
+ for(let a of ['width','chunk','schedule','group']) if(q(a)) q(a).onchange=rebuild;
+ for(let c of root.querySelectorAll('canvas')) c.onmousemove=e=>{ let b=c.getBoundingClientRect(), x=Math.floor(((e.clientX-b.left)*(c.width/(window.devicePixelRatio||1))/b.width-12)/28); if(x<0||x>=N)return; let f=model.frames[t],m=c.dataset.m,val=m==='A'?A[x]:m==='B'?B[x]:f.output[x]; q('inspect').textContent=`${m}[${x}] = ${val===null?'NaN (unwritten)':val} · expected C[${x}] = ${ref[x]}${f.owner[x]>=0?' · '+(gpu?'Group':'Worker')+' '+f.owner[x]:''}` };
+ rebuild(); return {root,simulate:()=>model,seek};
+}
+$('nav').innerHTML=variants.map(v=>`<a href="#${v.id}">${v.id}</a>`).join('');
+const players=variants.map(make);
+</script></body></html>
